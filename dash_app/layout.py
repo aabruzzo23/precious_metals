@@ -20,7 +20,7 @@ from __future__ import annotations
 import dash
 from dash import ALL, Input, Output, State, callback, ctx, dcc, html
 
-from dash_app import auth, theme
+from dash_app import auth, landing, theme
 from dash_app.services import get_project_module, get_security
 from project_discovery import ALL_PROJECTS
 from settings import settings
@@ -154,9 +154,16 @@ def serve_layout() -> html.Div:
             html.Div(
                 className="curio-main",
                 children=[
-                    theme.page_header(
-                        title="Curio",
-                        subtitle="Curiosity, transformed into pipelines🔧",
+                    # Wrapped so the gate callback can hide it: the landing view
+                    # carries its own hero, and showing both would state the
+                    # product name twice on the one screen that has room to say
+                    # it well.
+                    html.Div(
+                        id="app-header",
+                        children=theme.page_header(
+                            title="Curio",
+                            subtitle="Curiosity, transformed into pipelines🔧",
+                        ),
                     ),
                     html.Div(id="env-banner"),
                     html.Div(id="env-guard"),
@@ -254,34 +261,47 @@ def render_schema_caption(project_name):
 @callback(
     Output("gate-container", "children"),
     Output("page-container", "style"),
+    Output("app-header", "style"),
     Input("selected-project", "data"),
     Input("auth-signal", "data"),
 )
 def render_gate(project_name, _auth_signal):
     """
-    Decide whether to show the page, a prompt, or the auth gate.
+    Decide whether to show the page, the landing view, or the auth gate.
 
     This is main_app.py's `if not ...: return` chain rewritten as a single
-    reactive decision. Returns (gate content, page container style) — the page is
-    hidden rather than unmounted, since Dash pages must stay registered.
+    reactive decision. Returns (gate content, page style, header style) — the
+    page is hidden rather than unmounted, since Dash pages must stay registered.
+
+    The header is hidden only on the landing view, which supplies its own hero.
+    Every other state keeps it.
     """
     hidden = {"display": "none"}
     visible = {"display": "block"}
+    show_header = {}
 
     if get_security().validate_environment_safety():
-        return None, hidden
+        return None, hidden, show_header
 
     if not project_name:
-        return theme.message("Select a project from the sidebar to begin.", "info"), hidden
+        return landing.landing_view(), hidden, hidden
 
     security = get_security()
 
     if not security.can_access_project(project_name):
-        return theme.message("You are not authorized to access this project.", "error"), hidden
+        return (
+            theme.message("You are not authorized to access this project.", "error"),
+            hidden,
+            show_header,
+        )
 
     project_module = get_project_module(project_name)
     if project_module is None:
-        return theme.message(f"Project '{project_name}' is not registered.", "error"), hidden
+        return (
+            theme.message(f"Project '{project_name}' is not registered.", "error"),
+            hidden,
+            show_header,
+        )
 
     # Switching projects revokes the new project's unlock, so a fresh password is
     # required per project. Idempotent when the project has not changed, which is
@@ -289,12 +309,31 @@ def render_gate(project_name, _auth_signal):
     auth.reset_auth_on_project_change(project_name)
 
     if not security.project_requires_password(project_module):
-        return None, visible
+        return None, visible, show_header
 
     if auth.is_project_authenticated(project_name):
-        return None, visible
+        return None, visible, show_header
 
-    return _auth_gate(project_module), hidden
+    return _auth_gate(project_module), hidden, show_header
+
+
+@callback(
+    Output("project-dropdown", "value"),
+    Input({"type": "project-card", "project": ALL}, "n_clicks"),
+    prevent_initial_call=True,
+)
+def select_project_from_card(n_clicks_list):
+    """
+    Landing card -> project selection.
+
+    Writes to the dropdown rather than to selected-project directly. Two
+    callbacks cannot own one Output without allow_duplicate, and more to the
+    point, routing through the dropdown keeps a single writer for
+    selected-project and leaves the sidebar showing what is actually selected.
+    """
+    if not any(n_clicks_list or []):
+        return dash.no_update
+    return ctx.triggered_id["project"]
 
 
 @callback(

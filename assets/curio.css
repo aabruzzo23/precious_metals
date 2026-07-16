@@ -80,8 +80,22 @@
     --curio-slate:        148 163 184;
     --curio-slate-bright: 203 213 225;
 
-    /* Motion. One duration so hovers across the app feel like one system. */
-    --curio-transition: all 0.18s ease;
+    /* Motion. One easing and two durations so the whole app moves as one
+       system: ~160ms for hovers, ~260ms for anything larger.
+
+       Deliberately NOT `transition: all`. `all` makes the browser animate every
+       property that changes, including layout ones — and .curio-nav-link--active
+       adds a 2px border-left, so `all` animated its width from 0 and shoved the
+       label sideways on every navigation. Naming the properties keeps
+       transitions on the compositor and off the layout path. */
+    --curio-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --curio-transition:
+        background-color 160ms var(--curio-ease),
+        border-color 160ms var(--curio-ease),
+        box-shadow 160ms var(--curio-ease),
+        transform 160ms var(--curio-ease),
+        color 160ms var(--curio-ease),
+        opacity 160ms var(--curio-ease);
 }
 
 /* ---------------------------------------------------------
@@ -268,6 +282,255 @@ p, label, span {
 }
 
 /* ---------------------------------------------------------
+   LANDING
+   The pre-project screen. Replaces a single st.info() line, so all of this is
+   new surface rather than a port of something.
+
+   Motion policy: entrances are transform + opacity only. Both are compositor
+   properties, so they never trigger layout — which is what keeps a stagger
+   feeling smooth instead of janky on a slower machine.
+--------------------------------------------------------- */
+@keyframes curio-rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.curio-landing {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1rem 0 3rem 0;
+}
+
+/* Children rise in sequence rather than all at once. The eye lands on the
+   headline first and arrives at the cards already knowing what this is. */
+.curio-landing > * {
+    animation: curio-rise 480ms var(--curio-ease) both;
+}
+.curio-landing > *:nth-child(1) { animation-delay: 40ms; }
+.curio-landing > *:nth-child(2) { animation-delay: 120ms; }
+.curio-landing > *:nth-child(3) { animation-delay: 180ms; }
+
+.curio-hero {
+    padding: 3.5rem 0 2.5rem 0;
+    text-align: center;
+}
+
+.curio-hero-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: rgb(var(--curio-accent-bright) / 0.85);
+    margin-bottom: 1rem;
+}
+
+.curio-hero-title {
+    font-size: clamp(2.2rem, 5vw, 3.6rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    color: var(--curio-text-strong);
+    margin: 0 0 1rem 0;
+    text-wrap: balance;   /* avoids a lonely last word; ignored where unsupported */
+}
+
+/* Gradient-clipped text, using the existing teal ramp rather than a new hue. */
+.curio-hero-accent {
+    background: linear-gradient(
+        100deg,
+        rgb(var(--curio-accent-bright)),
+        rgb(var(--curio-accent)) 55%,
+        rgb(var(--curio-accent-deep))
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.curio-hero-sub {
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: rgb(var(--curio-text-muted) / 0.9);
+    max-width: 46ch;
+    margin: 0 auto;
+    text-wrap: pretty;
+}
+
+.curio-landing-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: rgb(var(--curio-text-muted) / 0.6);
+    padding-bottom: 0.75rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+/* auto-fit + minmax: the grid decides its own column count from the available
+   width, so adding a fourth project needs no media query and no config. */
+.curio-project-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.curio-project-card {
+    /* Reset the <button> defaults — this is a button for the keyboard's sake,
+       not for its looks. */
+    appearance: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    width: 100%;
+
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1.25rem;
+    border-radius: 16px;
+    border: 1px solid rgb(var(--curio-accent) / 0.12);
+    background:
+        linear-gradient(
+            135deg,
+            rgb(var(--curio-accent-deep) / 0.18),
+            rgba(8,15,30,0.92) 60%,
+            rgb(var(--curio-accent) / 0.08)
+        );
+    box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+    transition: var(--curio-transition);
+}
+
+/* A sheen that sweeps across on hover. transform-only, so it costs nothing. */
+.curio-project-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg, transparent, rgba(255,255,255,0.06), transparent
+    );
+    transform: translateX(-100%);
+    transition: transform 620ms var(--curio-ease);
+    pointer-events: none;
+}
+
+.curio-project-card:hover,
+.curio-project-card:focus-visible {
+    transform: translateY(-3px);
+    border-color: rgb(var(--curio-accent-bright) / 0.5);
+    box-shadow:
+        0 14px 34px rgba(0,0,0,0.34),
+        0 0 0 1px rgb(var(--curio-accent) / 0.10);
+}
+
+.curio-project-card:hover::after,
+.curio-project-card:focus-visible::after {
+    transform: translateX(100%);
+}
+
+.curio-project-card:focus-visible {
+    outline: 2px solid rgb(var(--curio-accent-bright) / 0.8);
+    outline-offset: 2px;
+}
+
+.curio-project-card:active {
+    transform: translateY(-1px);
+}
+
+.curio-project-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    position: relative;
+    z-index: 1;
+}
+
+.curio-project-name {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--curio-text-strong);
+    letter-spacing: -0.01em;
+}
+
+.curio-project-badge {
+    flex-shrink: 0;
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    padding: 0.22rem 0.5rem;
+    border-radius: 999px;
+    color: rgb(var(--curio-accent-bright));
+    background: rgb(var(--curio-accent) / 0.14);
+    border: 1px solid rgb(var(--curio-accent) / 0.28);
+}
+
+.curio-project-badge--locked {
+    color: var(--curio-warning-text);
+    background: rgb(var(--curio-warning) / 0.12);
+    border-color: rgb(var(--curio-warning) / 0.30);
+}
+
+.curio-project-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    position: relative;
+    z-index: 1;
+}
+
+.curio-tag {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    color: rgb(var(--curio-text-muted) / 0.95);
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+}
+
+.curio-tag--empty {
+    font-style: italic;
+    font-weight: 500;
+}
+
+.curio-project-cta {
+    position: relative;
+    z-index: 1;
+    margin-top: auto;
+    padding-top: 0.25rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: rgb(var(--curio-accent-bright) / 0.85);
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: opacity 160ms var(--curio-ease), transform 160ms var(--curio-ease);
+}
+
+.curio-project-card:hover .curio-project-cta,
+.curio-project-card:focus-visible .curio-project-cta {
+    opacity: 1;
+    transform: none;
+}
+
+/* Honour the OS setting. Vestibular disorders make sweeping motion genuinely
+   unpleasant, and a stagger is decoration — the layout reads identically
+   without it. */
+@media (prefers-reduced-motion: reduce) {
+    .curio-landing > *,
+    .curio-project-card::after,
+    .curio-project-cta {
+        animation: none !important;
+        transition: none !important;
+    }
+    .curio-project-cta { opacity: 1; transform: none; }
+    .curio-project-card:hover { transform: none; }
+}
+
+/* ---------------------------------------------------------
    STATUS CARD
 --------------------------------------------------------- */
 .curio-status-card {
@@ -395,62 +658,128 @@ p, label, span {
     margin-bottom: 0.35rem;
 }
 
-.Select-control,
-.curio-dropdown .Select-control {
-    background-color: rgba(255,255,255,0.04) !important;
-    border: 1px solid rgba(255,255,255,0.07) !important;
-    border-radius: 12px !important;
-    color: var(--curio-text-input) !important;
+/* dcc.Dropdown (Dash 4)
+   ---------------------
+   Dash 4 rewrote the dropdown. It no longer renders react-select's v1 class
+   tree (.Select-control, .Select-menu-outer, .Select-option) — those selectors
+   were dead here and the control had been rendering in Dash's default LIGHT
+   theme: a #fff fill and a #7f4bc4 purple accent against a dark app.
+
+   The component now ships its own token layer on :root, so the fix is to set
+   Dash's tokens rather than fight its rules — the same way .ag-theme-alpine-dark
+   sets --ag-* below. That themes the trigger, menu, search box, hover, focus
+   ring and checkboxes together, and survives Dash restyling its internals.
+
+   Two details that are load-bearing:
+
+   :root:root, not :root
+       Dash injects its token block from JavaScript at runtime, so its <style>
+       lands AFTER this file's <link>. Equal specificity + later in the document
+       means Dash would win. Repeating the pseudo-class is one notch more
+       specific (0,2,0 vs 0,1,0) and wins regardless of load order.
+
+   Tokens on :root, not scoped to .curio-app
+       .dash-dropdown sets overflow: hidden, so the open menu cannot be a
+       descendant — it is portaled out to <body>, outside .curio-app entirely.
+       Anything scoped to the app shell would style the closed control and miss
+       the open menu.
+*/
+:root:root {
+    /* Surfaces: trigger, menu, and the in-menu search box. */
+    --Dash-Fill-Inverse-Strong: var(--curio-menu-bg);
+    /* Not a duplicate. Dash's own .dash-options-list-option rule reads
+       --Dash-Fill-Inverse-strong (lowercase s), which Dash never defines — a
+       typo on their side. Today the invalid var makes the option background
+       transparent so the menu shows through and it looks right by accident.
+       Defining both spellings means the row stays dark either way, including
+       if they fix it. */
+    --Dash-Fill-Inverse-strong: var(--curio-menu-bg);
+
+    /* Dash's interactive accent is purple by default — retint to Curio's teal.
+       Drives focus rings, checkboxes (accent-color) and the clear button. */
+    --Dash-Fill-Interactive-Strong: rgb(var(--curio-accent-bright));
+    --Dash-Fill-Interactive-Weak: rgb(var(--curio-accent) / 0.12);
+
+    /* Option hover / active. */
+    --Dash-Fill-Primary-Hover: rgb(var(--curio-accent) / 0.16);
+    --Dash-Fill-Primary-Active: rgb(var(--curio-accent) / 0.26);
+    --Dash-Fill-Disabled: rgba(255,255,255,0.08);
+
+    --Dash-Stroke-Strong: rgb(var(--curio-accent) / 0.35);
+    --Dash-Stroke-Weak: rgba(255,255,255,0.08);
+
+    /* Defaults are near-black navy — invisible on a dark menu. */
+    --Dash-Text-Primary: var(--curio-text-input);
+    --Dash-Text-Strong: var(--curio-text-strong);
+    --Dash-Text-Weak: rgb(var(--curio-text-muted) / 0.8);
+    --Dash-Text-Disabled: rgb(var(--curio-text-muted) / 0.5);
+
+    /* Menu drop shadow: deepened, since a light-theme shadow reads as haze. */
+    --Dash-Shading-Strong: rgba(0,0,0,0.55);
+    --Dash-Shading-Weak: rgba(0,0,0,0.38);
 }
 
-.curio-dropdown .Select-menu-outer {
-    background-color: var(--curio-menu-bg) !important;
-    border: 1px solid rgba(255,255,255,0.10) !important;
-    border-radius: 12px !important;
-    z-index: 1000;
-}
-
-.curio-dropdown .Select-option {
-    background-color: var(--curio-menu-bg) !important;
-    color: var(--curio-text-input) !important;
-}
-
-.curio-dropdown .Select-option.is-focused {
-    background-color: rgb(var(--curio-accent) / 0.25) !important;
-}
-
-.curio-dropdown .Select-value-label,
-.curio-dropdown .Select-placeholder,
-.curio-dropdown .Select--single > .Select-control .Select-value .Select-value-label {
-    color: var(--curio-text-input) !important;
-}
-
-.curio-dropdown .Select--multi .Select-value {
-    background-color: rgb(var(--curio-accent) / 0.22) !important;
-    border: 1px solid rgb(var(--curio-accent) / 0.35) !important;
-    color: var(--curio-text-brand) !important;
-    border-radius: 8px;
-}
-
-.curio-dropdown .Select--multi .Select-value-icon {
-    border-right: 1px solid rgb(var(--curio-accent) / 0.35) !important;
-}
-
-.curio-text-input {
-    width: 100%;
-    min-height: 2.6rem;
-    padding: 0 0.85rem;
+/* The trigger ships border: none. Give it the same edge every other input has.
+   Not overriding --Dash-Spacing (4px) for the radius: it also drives the
+   dropdown's internal padding, so retuning it there would shift the layout. */
+.dash-dropdown {
+    border: 1px solid rgba(255,255,255,0.07);
     border-radius: 12px;
+    transition: var(--curio-transition);
+}
+
+.dash-dropdown:hover {
+    border-color: rgb(var(--curio-accent) / 0.35);
+}
+
+.dash-dropdown-content {
+    border-radius: 12px;
+}
+
+/* Selected chips in a multi-select (the dashboard's department/status filters). */
+.dash-dropdown-value-item {
+    background: rgb(var(--curio-accent) / 0.22);
+    border: 1px solid rgb(var(--curio-accent) / 0.35);
+    border-radius: 8px;
+    color: var(--curio-text-brand);
+}
+
+/* dcc.Input (Dash 4)
+   -------------------
+   className does NOT land on the <input>. Dash builds the wrapper as
+   "dash-input-container " + your className, and always gives the inner element
+   .dash-input-element. So .curio-text-input sits alongside .dash-input-container
+   at identical specificity — and since Dash injects its rule from JS at runtime,
+   theirs came later and won. These declarations were being discarded.
+
+   Qualifying with both classes raises specificity (0,2,0) so ours applies, and
+   the inner element is styled separately. Colour comes from the --Dash-* token
+   block above; this is the shape only. */
+.dash-input-container.curio-text-input {
+    width: 100%;
+    height: auto;              /* Dash pins 34px */
+    min-height: 2.6rem;
+    padding: 0;
+    border-radius: 12px;       /* Dash uses --Dash-Spacing (4px) */
     border: 1px solid rgba(255,255,255,0.07);
     background-color: rgba(255,255,255,0.04);
-    color: var(--curio-text-input);
-    font-size: 0.95rem;
+    transition: var(--curio-transition);
 }
 
-.curio-text-input:focus {
-    outline: none;
+/* :focus-within, not :focus — the container never receives focus, the inner
+   input does. .curio-text-input:focus therefore never matched anything. */
+.dash-input-container.curio-text-input:focus-within {
     border-color: rgb(var(--curio-accent-bright) / 0.60);
     box-shadow: 0 0 0 4px rgb(var(--curio-accent) / 0.12);
+}
+
+.curio-text-input .dash-input-element {
+    width: 100%;
+    padding: 0 0.85rem;
+    border: none;
+    background: transparent;   /* the container carries the fill */
+    color: var(--curio-text-input);
+    font-size: 0.95rem;
 }
 
 /* ---------------------------------------------------------
