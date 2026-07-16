@@ -18,7 +18,7 @@ auth.authorized_project() itself rather than trusting that the shell gated it.
 from __future__ import annotations
 
 import dash
-from dash import Input, Output, State, callback, dcc, html
+from dash import ALL, Input, Output, State, callback, ctx, dcc, html
 
 from dash_app import auth, theme
 from dash_app.services import get_project_module, get_security
@@ -202,6 +202,32 @@ def render_env_guard(_pathname):
         [theme.message("Environment configuration issues detected.", "error")]
         + [theme.message(issue, "error") for issue in issues]
     )
+
+
+@callback(
+    Output({"type": "nav-link", "path": ALL}, "className"),
+    Input("url", "pathname"),
+)
+def highlight_active_nav(pathname):
+    """
+    Mark the current page's sidebar link.
+
+    Streamlit's st.navigation highlighted the active page for us. Dash has no
+    equivalent — dcc.Link renders a plain anchor and does not know or care which
+    route is showing — so the active class has to be applied from the URL.
+
+    This is a pattern-matching callback: one Output with ALL fans out to every
+    component whose id matches {"type": "nav-link", ...}, however many pages are
+    registered. ctx.outputs_list carries those ids back in the same order as the
+    returned list, so the path to compare against comes from the id itself
+    rather than from re-deriving the page registry here.
+    """
+    base = "curio-nav-link"
+    active = f"{base} curio-nav-link--active"
+    return [
+        active if out["id"]["path"] == pathname else base
+        for out in ctx.outputs_list
+    ]
 
 
 @callback(

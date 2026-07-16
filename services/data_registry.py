@@ -22,6 +22,7 @@ from datetime import datetime, timezone, timedelta
 # US Eastern Standard Time (UTC-5).
 # Change this if the platform operates in a different timezone.
 _EST = timezone(timedelta(hours=-5))
+from core.exceptions import SchemaValidationError
 from data_access.db import get_engine
 from data_access.load import write_dataframe
 from data_access.table_manager import (
@@ -299,9 +300,30 @@ class DataRegistry:
         # ---------------------------------------------------------
         # Categorise rows
         # ---------------------------------------------------------
+        if key_column not in uploaded_df.columns:
+            raise SchemaValidationError(
+                f"Merge key '{key_column}' is not a column of the uploaded data "
+                f"(found: {list(uploaded_df.columns)}). Check that MERGE_KEYS "
+                f"matches the casing in SCHEMA_MAP for '{table_name}'."
+            )
+
         uploaded_keys = set(uploaded_df[key_column].dropna())
 
-        if not existing_df.empty and key_column in existing_df.columns:
+        # A missing key column on a populated table must not be read as "there
+        # is nothing here". Step 4 rebuilds the active table from upload-derived
+        # rows only, so an empty existing_keys means every existing row is
+        # dropped — and because keys_to_archive is also empty, they are dropped
+        # WITHOUT being archived. That is unrecoverable data loss reported as a
+        # successful upsert (archived: 0). Fail loudly instead.
+        if not existing_df.empty:
+            if key_column not in existing_df.columns:
+                raise SchemaValidationError(
+                    f"Merge key '{key_column}' is not a column of the existing "
+                    f"{schema_name}.{table_name} (found: {list(existing_df.columns)}). "
+                    f"Refusing to upsert: all {len(existing_df)} existing row(s) "
+                    f"would be replaced without being archived. This usually means "
+                    f"the table's column casing does not match MERGE_KEYS/SCHEMA_MAP."
+                )
             existing_keys = set(existing_df[key_column].dropna())
         else:
             existing_keys = set()

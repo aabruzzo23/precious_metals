@@ -192,47 +192,60 @@ SCHEMA_MAP = {
     },
 
     # --- Compiled outputs (produced by pipeline) ---
+    # UPPERCASE, because that is what these tables actually contain.
+    # transforms.py: "All master-side tables use UPPERCASE canonical column
+    # names" — harmonize_columns() renames the lowercase raw columns to the
+    # canonical form on the way into the master.
+    #
+    # Raw tables above stay lowercase: those hold the source data as ingested,
+    # before harmonization. The casing changes at the raw -> master boundary,
+    # which is exactly where the transform runs.
+    #
+    # These entries must match the transform output character for character.
+    # SCHEMA_MAP is what upload validation, Edit Data validation, and
+    # ensure_all_physical_tables_exist() all compare against, and every one of
+    # those comparisons is case-sensitive.
     "master_roster": {
-        "entity_id": "int64",
-        "entity_name": "object",
-        "department": "object",
-        "role": "object",
-        "hire_date": "object",
-        "origin_location": "object",
-        "expected_arrival": "object",
-        "destination": "object",
-        "departure_date": "object",
-        "status": "object",
+        "ENTITY_ID": "int64",
+        "ENTITY_NAME": "object",
+        "DEPARTMENT": "object",
+        "ROLE": "object",
+        "HIRE_DATE": "object",
+        "ORIGIN_LOCATION": "object",
+        "EXPECTED_ARRIVAL": "object",
+        "DESTINATION": "object",
+        "DEPARTURE_DATE": "object",
+        "STATUS": "object",
     },
     "master_roster_deltas": {
-        "entity_id": "int64",
-        "entity_name": "object",
-        "source_sheet": "object",
-        "issue": "object",
-        "detected_at": "object",
+        "ENTITY_ID": "int64",
+        "ENTITY_NAME": "object",
+        "SOURCE_SHEET": "object",
+        "ISSUE": "object",
+        "DETECTED_AT": "object",
     },
 
     # --- Layer 2: aggregations from master ---
     "department_summary": {
-        "department": "object",
-        "total_headcount": "int64",
-        "oh_count": "int64",
-        "in_count": "int64",
-        "out_count": "int64",
+        "DEPARTMENT": "object",
+        "TOTAL_HEADCOUNT": "int64",
+        "OH_COUNT": "int64",
+        "IN_COUNT": "int64",
+        "OUT_COUNT": "int64",
     },
     "status_report": {
-        "status": "object",
-        "count": "int64",
-        "percentage": "float64",
+        "STATUS": "object",
+        "COUNT": "int64",
+        "PERCENTAGE": "float64",
     },
 
     # --- Layer 3: combined scorecard ---
     "readiness_scorecard": {
-        "department": "object",
-        "total_headcount": "int64",
-        "oh_count": "int64",
-        "readiness_pct": "float64",
-        "overall_oh_pct": "float64",
+        "DEPARTMENT": "object",
+        "TOTAL_HEADCOUNT": "int64",
+        "OH_COUNT": "int64",
+        "READINESS_PCT": "float64",
+        "OVERALL_OH_PCT": "float64",
     },
 }
 

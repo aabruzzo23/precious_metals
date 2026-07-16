@@ -23,13 +23,17 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from core.validators import validate_dataframe_columns
 from core.exceptions import SchemaValidationError
+from core.edit_data import (
+    SYSTEM_COLUMNS as _SYSTEM_COLUMNS,
+    compute_change_summary as _compute_change_summary,
+    resolve_editable_columns,
+    validate_edited_frame,
+)
 
-
-# Columns that are stamped automatically by DataRegistry.save_asset().
-# They are displayed as read-only so users do not accidentally modify them.
-_SYSTEM_COLUMNS: frozenset[str] = frozenset({"updated_at"})
+# _SYSTEM_COLUMNS and _compute_change_summary are re-exported under their old
+# private names: the Dash editor shares this logic via core/edit_data.py, and
+# keeping the names here means callers and tests do not need to move.
 
 
 def _build_column_config(
@@ -54,10 +58,14 @@ def _build_column_config(
     Dropdown enrichment columns are always editable regardless of the whitelist.
 
     Returns None if no overrides are needed (cleaner than passing an empty dict).
+
+    The editable/locked decision now comes from core.edit_data so the Dash
+    editor applies exactly the same rules; only the Streamlit rendering of that
+    decision lives here.
     """
     config: dict = {}
     dropdowns = column_dropdowns or {}
-    editable = set(editable_columns) if editable_columns else None
+    editable = resolve_editable_columns(df.columns, dropdowns, editable_columns)
 
     for col in df.columns:
         if col in _SYSTEM_COLUMNS:
@@ -72,63 +80,10 @@ def _build_column_config(
                 options=dropdowns[col],
                 required=False,
             )
-        elif editable is not None and col not in editable:
-            # Whitelist provided: lock anything not in the list.
-            config[col] = st.column_config.Column(disabled=True)
-        elif editable is None:
-            # No whitelist provided: lock everything by default.
+        elif col not in editable:
             config[col] = st.column_config.Column(disabled=True)
 
     return config if config else None
-
-
-def _compute_change_summary(original: pd.DataFrame, edited: pd.DataFrame) -> dict:
-    """
-    Compute a lightweight change summary between the original and edited DataFrames.
-
-    Approach:
-        - Row additions/deletions derived from length difference.
-        - Modifications counted across the overlapping row range.
-        - No row-identity matching (e.g., by primary key). Positional only.
-
-    Returns
-    -------
-    dict with keys: rows_added, rows_deleted, rows_modified, has_changes.
-    """
-    orig_len = len(original)
-    edit_len = len(edited)
-
-    rows_added = max(0, edit_len - orig_len)
-    rows_deleted = max(0, orig_len - edit_len)
-
-    rows_modified = 0
-    min_rows = min(orig_len, edit_len)
-
-    if min_rows > 0:
-        try:
-            orig_slice = original.iloc[:min_rows].reset_index(drop=True)
-            edit_slice = edited.iloc[:min_rows].reset_index(drop=True)
-
-            # Compare only columns present in both (ignores columns added mid-session).
-            common_cols = [c for c in orig_slice.columns if c in edit_slice.columns]
-            # Fill NaN with sentinel before comparing — NaN != NaN in IEEE,
-            # which would flag unchanged rows as modified.
-            sentinel = "__NA_SENTINEL__"
-            diff_mask = ~(
-                orig_slice[common_cols].fillna(sentinel)
-                .eq(edit_slice[common_cols].fillna(sentinel))
-                .all(axis=1)
-            )
-            rows_modified = int(diff_mask.sum())
-        except Exception:
-            rows_modified = 0
-
-    return {
-        "rows_added": rows_added,
-        "rows_deleted": rows_deleted,
-        "rows_modified": rows_modified,
-        "has_changes": rows_added > 0 or rows_deleted > 0 or rows_modified > 0,
-    }
 
 
 def data_editor_component(
@@ -270,19 +225,11 @@ def data_editor_component(
 
         # Validate: strip system columns and enrichment columns before
         # comparing against the schema. Neither set is part of SCHEMA_MAP.
-        if schema:
-            cols_to_strip = _SYSTEM_COLUMNS | set(
-                (enrichment_columns or {}).keys()
-            )
-            validate_target = edited_df.drop(
-                columns=[c for c in cols_to_strip if c in edited_df.columns],
-                errors="ignore",
-            )
-            try:
-                validate_dataframe_columns(validate_target, schema)
-            except SchemaValidationError as exc:
-                st.error(f"Schema validation failed: {exc}")
-                return None
+        try:
+            validate_edited_frame(edited_df, schema, enrichment_columns)
+        except SchemaValidationError as exc:
+            st.error(f"Schema validation failed: {exc}")
+            return None
 
         # Clear the original snapshot — this edit session is complete.
         # The caller is responsible for clearing the widget and workflow state.
