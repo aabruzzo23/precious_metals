@@ -1,0 +1,13 @@
+streamlit
+pandas
+plotly
+sqlalchemy
+psycopg2-binary
+python-dotenv
+openpyxl
+typer
+pydantic
+jupyter
+pytest
+ipykernel
+rsconnect-python

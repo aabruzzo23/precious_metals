@@ -1,0 +1,6 @@
+entity_id,entity_name,department,role,hire_date
+1,Alice,Engineering,Developer,2024-01-15
+2,Bob,Marketing,Manager,2023-06-01
+3,Charlie,Engineering,Lead,2022-11-20
+4,Diana,Sales,Analyst,2024-03-10
+5,Eve,Marketing,Coordinator,2023-09-05

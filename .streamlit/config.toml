@@ -1,0 +1,30 @@
+# ---------------------------------------------------------
+# Streamlit app configuration
+# ---------------------------------------------------------
+# This file sets platform-wide defaults for the Streamlit app.
+# Most notably, it forces the dark theme regardless of the
+# user's OS light/dark mode setting, so the UI looks consistent
+# across all systems.
+#
+# Custom gradient styling and visual polish still live in
+# components/theme.py — this file sets the baseline.
+# ---------------------------------------------------------
+
+[theme]
+# Force dark theme as the base (ignores OS light mode setting).
+base = "dark"
+
+# Teal accent — used for primary buttons, active states, links.
+primaryColor = "#14b8a6"
+
+# Main page background (matches the dark navy in theme.py gradients).
+backgroundColor = "#080f1e"
+
+# Used for sidebar, expanders, input widgets, card-like surfaces.
+secondaryBackgroundColor = "#0a3d3a"
+
+# Light text color for readability on dark backgrounds.
+textColor = "#e5edf7"
+
+# Font family (Streamlit's default sans-serif stack).
+font = "sans serif"
