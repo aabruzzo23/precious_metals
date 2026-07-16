@@ -20,6 +20,10 @@ import streamlit as st
 
 from app_pages.context import get_page_context
 from components.theme import render_status_card
+from core.dashboard_data import (
+    compute_filtered_aggregations,
+    load_table_safe,
+)
 from workflows.sync import _render_dag_diagram
 
 
@@ -57,29 +61,6 @@ def _dark_layout(fig, **overrides) -> None:
     )
     defaults.update(overrides)
     fig.update_layout(**defaults)
-
-
-# ---------------------------------------------------------
-# Data loading
-# ---------------------------------------------------------
-
-def _load_table_safe(data_registry, schema: str, table: str) -> pd.DataFrame:
-    """
-    Load a table from the DB, returning an empty DataFrame if it doesn't exist.
-
-    Auto-uppercases column names on load so legacy lowercase tables (from
-    before the UPPERCASE refactor) still work without a manual re-sync.
-    """
-    try:
-        df = data_registry.get_asset(schema_name=schema, table_name=table)
-        if df.empty:
-            return pd.DataFrame()
-        # Normalize column names to UPPERCASE (idempotent — already-uppercase
-        # columns stay unchanged).
-        df.columns = [c.upper() for c in df.columns]
-        return df
-    except Exception:
-        return pd.DataFrame()
 
 
 # ---------------------------------------------------------
@@ -307,61 +288,6 @@ def _render_deltas(deltas: pd.DataFrame) -> None:
 
 
 # ---------------------------------------------------------
-# Filter-aware aggregation
-# ---------------------------------------------------------
-
-def _compute_filtered_aggregations(
-    filtered_master: pd.DataFrame,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """
-    Recompute department_summary, status_report, and readiness_scorecard
-    from a filtered master roster so charts reflect the active filters.
-    """
-    if filtered_master.empty:
-        dept = pd.DataFrame(columns=["DEPARTMENT", "TOTAL_HEADCOUNT", "OH_COUNT", "IN_COUNT", "OUT_COUNT"])
-        status = pd.DataFrame(columns=["STATUS", "COUNT", "PERCENTAGE"])
-        score = pd.DataFrame(columns=["DEPARTMENT", "TOTAL_HEADCOUNT", "OH_COUNT", "READINESS_PCT", "OVERALL_OH_PCT"])
-        return dept, status, score
-
-    # Department summary.
-    headcount = (
-        filtered_master.groupby("DEPARTMENT", dropna=False)
-        .agg(TOTAL_HEADCOUNT=("ENTITY_ID", "count"))
-        .reset_index()
-    )
-    status_pivot = (
-        filtered_master.groupby(["DEPARTMENT", "STATUS"], dropna=False)
-        .size().unstack(fill_value=0).reset_index()
-    )
-    dept = headcount.merge(status_pivot, on="DEPARTMENT", how="left")
-    for col, alias in [("OH", "OH_COUNT"), ("IN", "IN_COUNT"), ("OUT", "OUT_COUNT")]:
-        if col in dept.columns:
-            dept = dept.rename(columns={col: alias})
-        else:
-            dept[alias] = 0
-    dept = dept[["DEPARTMENT", "TOTAL_HEADCOUNT", "OH_COUNT", "IN_COUNT", "OUT_COUNT"]]
-
-    # Status report.
-    total = len(filtered_master)
-    status = (
-        filtered_master.groupby("STATUS", dropna=False)
-        .size().reset_index(name="COUNT")
-    )
-    status["PERCENTAGE"] = (status["COUNT"] / total * 100).round(1)
-
-    # Readiness scorecard.
-    score = dept[["DEPARTMENT", "TOTAL_HEADCOUNT", "OH_COUNT"]].copy()
-    score["READINESS_PCT"] = (
-        score["OH_COUNT"] / score["TOTAL_HEADCOUNT"].replace(0, 1) * 100
-    ).round(1)
-    oh_row = status[status["STATUS"] == "OH"]
-    overall = oh_row["PERCENTAGE"].iloc[0] if not oh_row.empty else 0.0
-    score["OVERALL_OH_PCT"] = overall
-
-    return dept, status, score
-
-
-# ---------------------------------------------------------
 # Main dashboard page
 # ---------------------------------------------------------
 
@@ -398,8 +324,8 @@ def page():
         )
 
     # Load data.
-    master = _load_table_safe(data_registry, schema, "master_roster")
-    deltas = _load_table_safe(data_registry, schema, "master_roster_deltas")
+    master = load_table_safe(data_registry, schema, "master_roster")
+    deltas = load_table_safe(data_registry, schema, "master_roster_deltas")
 
     # ---------------------------------------------------------
     # Filters
@@ -436,7 +362,7 @@ def page():
         filtered = master
 
     # Recompute aggregations from filtered data.
-    dept_summary, status_report, scorecard = _compute_filtered_aggregations(filtered)
+    dept_summary, status_report, scorecard = compute_filtered_aggregations(filtered)
 
     # ---------------------------------------------------------
     # Top metrics (reflect filters)

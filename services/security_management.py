@@ -30,6 +30,7 @@ Instead, it provides reusable security checks that can be called by:
 """
 
 import os
+import secrets
 
 from settings import settings
 
@@ -210,7 +211,9 @@ class SecurityManagement:
         if not expected_password:
             return False
 
-        return entered_password == expected_password
+        # compare_digest instead of == so comparison time does not depend on how
+        # many leading characters matched.
+        return secrets.compare_digest(str(entered_password), str(expected_password))
 
     # =========================================================
     # TASK ACCESS
@@ -451,6 +454,22 @@ class SecurityManagement:
                 issues.append(
                     f"APP_ENV is '{settings.app_env}' but LOG_LEVEL is '{log_level}'. "
                     "Production environments should use INFO or WARNING."
+                )
+
+            # The session cookie carrying project auth state is signed with this
+            # key. Without a stable secret the Dash app would mint a new one per
+            # restart (invalidating every session); with a guessable one an
+            # attacker could forge an authenticated cookie outright.
+            secret_key = getattr(settings, "secret_key", "")
+            if not secret_key:
+                issues.append(
+                    f"APP_ENV is '{settings.app_env}' but CURIO_SECRET_KEY is not set. "
+                    "Session authentication requires a strong, persistent secret."
+                )
+            elif len(secret_key) < 32:
+                issues.append(
+                    "CURIO_SECRET_KEY is shorter than 32 characters. "
+                    "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(32))\""
                 )
 
         return issues

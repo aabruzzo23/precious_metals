@@ -1,4 +1,3 @@
-streamlit
 pandas
 plotly
 sqlalchemy
@@ -11,3 +10,9 @@ jupyter
 pytest
 ipykernel
 rsconnect-python
+
+# UI. Streamlit (main_app.py) and Dash (dash_main.py) run side by side while
+# the conversion is in progress; streamlit comes out once every page is ported.
+streamlit
+dash
+dash-ag-grid

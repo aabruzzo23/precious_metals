@@ -147,7 +147,7 @@ def main():
     # Header
     render_page_header(
         title="Curio",
-        subtitle="Config-driven ingestion, transformation, and export",
+        subtitle="Curiosity, transformed into pipelines!",
     )
 
     # Environment indicator

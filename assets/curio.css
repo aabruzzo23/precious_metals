@@ -1,0 +1,611 @@
+/* ---------------------------------------------------------
+   Curio — Dash stylesheet
+
+   Ported from components/theme.py (Streamlit). The visual language is
+   unchanged — dark teal, gradient surfaces, status cards — but the selectors
+   are rewritten. The Streamlit version hung its rules off generated test IDs
+   ([data-testid="stSidebar"], div.stButton > button); those elements do not
+   exist here, so everything targets explicit .curio-* classes instead.
+
+   Dash loads every .css file in assets/ automatically at app start.
+--------------------------------------------------------- */
+
+/* ---------------------------------------------------------
+   GLOBAL APP SHELL
+--------------------------------------------------------- */
+html, body {
+    margin: 0;
+    padding: 0;
+    background: #060d18;
+}
+
+body {
+    background:
+        radial-gradient(circle at top left, rgba(13,148,136,0.07), transparent 25%),
+        radial-gradient(circle at bottom right, rgba(20,184,166,0.05), transparent 20%),
+        linear-gradient(180deg, #060d18 0%, #080f1e 100%);
+    background-attachment: fixed;
+    color: #e5edf7;
+    font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 Roboto, sans-serif;
+    min-height: 100vh;
+}
+
+.curio-app {
+    display: flex;
+    min-height: 100vh;
+}
+
+.curio-main {
+    flex: 1;
+    max-width: 1680px;
+    padding: 2rem 2.25rem 2.5rem 2.25rem;
+    margin: 1.25rem auto;
+    background: linear-gradient(180deg, #0d4f4a 0%, #0a3d3a 60%, #082e2b 100%);
+    border-radius: 22px;
+    box-shadow:
+        0 10px 30px rgba(0,0,0,0.30),
+        inset 0 1px 0 rgba(255,255,255,0.03);
+    min-width: 0; /* lets flex children shrink instead of overflowing */
+}
+
+/* ---------------------------------------------------------
+   TYPOGRAPHY
+--------------------------------------------------------- */
+h1, h2, h3, h4 {
+    color: #f8fbff;
+    letter-spacing: -0.02em;
+}
+
+p, label, span {
+    color: #d8e2f0;
+}
+
+.curio-caption {
+    font-size: 0.85rem;
+    color: rgba(209,221,239,0.75);
+}
+
+.curio-subheader {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #f8fbff;
+    margin: 0;
+}
+
+.curio-section-label {
+    font-weight: 700;
+    color: #f0fafa;
+    margin-bottom: 0.5rem;
+}
+
+.curio-divider {
+    border: none;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    margin: 1.5rem 0;
+}
+
+/* ---------------------------------------------------------
+   SIDEBAR
+--------------------------------------------------------- */
+.curio-sidebar {
+    width: 300px;
+    flex-shrink: 0;
+    padding: 1.5rem 1rem;
+    background: linear-gradient(180deg, #0d4f4a 0%, #0a3d3a 40%, #082e2b 100%);
+    border-right: 1px solid rgba(20,184,166,0.15);
+}
+
+.curio-sidebar h1,
+.curio-sidebar h2,
+.curio-sidebar h3 {
+    color: #f0fafa;
+}
+
+.curio-sidebar p,
+.curio-sidebar label,
+.curio-sidebar span {
+    color: #caf0ee;
+}
+
+.curio-nav-link {
+    display: block;
+    padding: 0.55rem 0.75rem;
+    margin-bottom: 0.25rem;
+    border-radius: 10px;
+    color: #caf0ee;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.92rem;
+    transition: all 0.18s ease;
+}
+
+.curio-nav-link:hover {
+    background: rgba(0,0,0,0.22);
+    color: #f0fafa;
+}
+
+.curio-nav-link--active {
+    background: rgba(20,184,166,0.18);
+    border-left: 2px solid rgba(94,234,212,0.7);
+    color: #f8fbff;
+}
+
+/* ---------------------------------------------------------
+   HEADER
+--------------------------------------------------------- */
+.curio-header {
+    position: relative;
+    overflow: hidden;
+    padding: 1.6rem 1.8rem;
+    border-radius: 22px;
+    background:
+        linear-gradient(
+            135deg,
+            rgba(13,148,136,0.20),
+            rgba(8,15,30,0.96) 55%,
+            rgba(20,184,166,0.10)
+        );
+    border: 1px solid rgba(20,184,166,0.10);
+    box-shadow:
+        0 10px 30px rgba(0,0,0,0.30),
+        inset 0 1px 0 rgba(255,255,255,0.03);
+    margin: 0.35rem 0 0.65rem 0;
+}
+
+.curio-header::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent);
+    pointer-events: none;
+}
+
+.curio-header-title {
+    font-size: 2.15rem;
+    font-weight: 800;
+    color: #f8fbff;
+    line-height: 1.1;
+    text-align: center;
+    margin-bottom: 0.35rem;
+    letter-spacing: -0.03em;
+    position: relative;
+    z-index: 1;
+}
+
+.curio-header-subtitle {
+    font-size: 1rem;
+    color: #d1ddef;
+    text-align: center;
+    max-width: 900px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+}
+
+/* ---------------------------------------------------------
+   STATUS CARD
+--------------------------------------------------------- */
+.curio-status-card {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: rgba(15, 25, 45, 0.75);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-top: 2px solid rgba(20,184,166,0.45);
+    border-radius: 14px;
+    padding: 0.95rem 1rem;
+    min-height: 94px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+    transition: all 0.18s ease;
+}
+
+.curio-status-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent);
+    pointer-events: none;
+}
+
+.curio-status-card-label {
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    text-align: center;
+    letter-spacing: 0.08em;
+    color: #d1ddef;
+    margin-bottom: 0.40rem;
+    position: relative;
+    z-index: 1;
+}
+
+.curio-status-card-value {
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-align: center;
+    color: #f8fbff;
+    line-height: 1.2;
+    position: relative;
+    z-index: 1;
+}
+
+.curio-status-card-value--large {
+    font-size: 1.35rem;
+    font-weight: 800;
+}
+
+/* ---------------------------------------------------------
+   PANEL CARD
+--------------------------------------------------------- */
+.curio-panel-card {
+    position: relative;
+    overflow: hidden;
+    background:
+        linear-gradient(
+            135deg,
+            rgba(13,148,136,0.20),
+            rgba(8,15,30,0.96) 55%,
+            rgba(20,184,166,0.10)
+        );
+    border: 1px solid rgba(20,184,166,0.10);
+    border-radius: 18px;
+    padding: 1rem 1.1rem;
+    box-shadow:
+        0 10px 30px rgba(0,0,0,0.30),
+        inset 0 1px 0 rgba(255,255,255,0.03);
+    transition: all 0.18s ease;
+}
+
+.curio-panel-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(94,234,212,0.45);
+    box-shadow:
+        0 12px 30px rgba(0,0,0,0.35),
+        0 0 0 1px rgba(20,184,166,0.08);
+}
+
+/* ---------------------------------------------------------
+   LAYOUT HELPERS
+   Streamlit's st.columns(...) is replaced by an explicit grid. Ratios that
+   were column weights ([3, 2]) become grid-template-columns fractions.
+--------------------------------------------------------- */
+.curio-row {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.curio-row--metrics { grid-template-columns: repeat(5, 1fr); }
+.curio-row--3-2     { grid-template-columns: 3fr 2fr; gap: 2rem; }
+.curio-row--2-2-1   { grid-template-columns: 2fr 2fr 1fr; }
+.curio-row--2       { grid-template-columns: 1fr 1fr; }
+.curio-row--title   { grid-template-columns: 3fr 1fr; align-items: center; }
+
+@media (max-width: 1100px) {
+    .curio-row--metrics { grid-template-columns: repeat(2, 1fr); }
+    .curio-row--3-2,
+    .curio-row--2-2-1,
+    .curio-row--2 { grid-template-columns: 1fr; }
+}
+
+.curio-updated {
+    text-align: right;
+    color: #d1ddef;
+    font-size: 0.85rem;
+    padding-top: 0.5rem;
+}
+
+/* ---------------------------------------------------------
+   INPUTS
+   react-select (used by dcc.Dropdown) renders its own class tree; these
+   overrides are what replace Streamlit's baseweb selectors.
+--------------------------------------------------------- */
+.curio-input-label {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #caf0ee;
+    margin-bottom: 0.35rem;
+}
+
+.Select-control,
+.curio-dropdown .Select-control {
+    background-color: rgba(255,255,255,0.04) !important;
+    border: 1px solid rgba(255,255,255,0.07) !important;
+    border-radius: 12px !important;
+    color: #ecf3fb !important;
+}
+
+.curio-dropdown .Select-menu-outer {
+    background-color: #0b2b29 !important;
+    border: 1px solid rgba(255,255,255,0.10) !important;
+    border-radius: 12px !important;
+    z-index: 1000;
+}
+
+.curio-dropdown .Select-option {
+    background-color: #0b2b29 !important;
+    color: #ecf3fb !important;
+}
+
+.curio-dropdown .Select-option.is-focused {
+    background-color: rgba(20,184,166,0.25) !important;
+}
+
+.curio-dropdown .Select-value-label,
+.curio-dropdown .Select-placeholder,
+.curio-dropdown .Select--single > .Select-control .Select-value .Select-value-label {
+    color: #ecf3fb !important;
+}
+
+.curio-dropdown .Select--multi .Select-value {
+    background-color: rgba(20,184,166,0.22) !important;
+    border: 1px solid rgba(20,184,166,0.35) !important;
+    color: #f0fafa !important;
+    border-radius: 8px;
+}
+
+.curio-dropdown .Select--multi .Select-value-icon {
+    border-right: 1px solid rgba(20,184,166,0.35) !important;
+}
+
+.curio-text-input {
+    width: 100%;
+    min-height: 2.6rem;
+    padding: 0 0.85rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.07);
+    background-color: rgba(255,255,255,0.04);
+    color: #ecf3fb;
+    font-size: 0.95rem;
+}
+
+.curio-text-input:focus {
+    outline: none;
+    border-color: rgba(94,234,212,0.60);
+    box-shadow: 0 0 0 4px rgba(20,184,166,0.12);
+}
+
+/* ---------------------------------------------------------
+   BUTTONS
+--------------------------------------------------------- */
+.curio-button {
+    width: 100%;
+    min-height: 2.9rem;
+    border-radius: 12px;
+    border: 1px solid rgba(20,184,166,0.30);
+    background: linear-gradient(180deg, rgba(13,148,136,0.55), rgba(10,110,100,0.35));
+    color: #f8fbff;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.curio-button:hover {
+    border-color: rgba(94,234,212,0.60);
+    box-shadow: 0 0 0 4px rgba(20,184,166,0.12);
+    transform: translateY(-1px);
+}
+
+/* Disabled must beat :hover, so it follows it. Used by the ingest Save button
+   while the upload is missing or failing validation. */
+.curio-button:disabled,
+.curio-button:disabled:hover {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    border-color: rgba(20,184,166,0.30);
+}
+
+/* Secondary action sitting next to a primary one (e.g. Clear next to Save). */
+.curio-button--secondary {
+    background: rgba(148,163,184,0.10);
+    border-color: rgba(148,163,184,0.30);
+    font-weight: 600;
+}
+
+.curio-button--secondary:hover {
+    border-color: rgba(203,213,225,0.55);
+    box-shadow: 0 0 0 4px rgba(148,163,184,0.10);
+}
+
+/* ---------------------------------------------------------
+   UPLOAD
+   Replaces st.file_uploader's drop zone. dcc.Upload renders a bare div, so
+   the affordance is entirely ours.
+--------------------------------------------------------- */
+.curio-upload {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 6rem;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+    border: 1px dashed rgba(20,184,166,0.40);
+    border-radius: 12px;
+    background: rgba(13,148,136,0.06);
+    color: #cbd5e1;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.curio-upload:hover {
+    border-color: rgba(94,234,212,0.65);
+    background: rgba(13,148,136,0.12);
+}
+
+/* ---------------------------------------------------------
+   MESSAGES
+   Replaces st.error / st.warning / st.info / st.success.
+--------------------------------------------------------- */
+.curio-message {
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    margin-bottom: 0.6rem;
+    font-size: 0.92rem;
+    border: 1px solid transparent;
+}
+
+.curio-message--error   { background: rgba(244,63,94,0.12);  border-color: rgba(244,63,94,0.35);  color: #fecdd3; }
+.curio-message--warning { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.35); color: #fde68a; }
+.curio-message--info    { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.35); color: #bfdbfe; }
+.curio-message--success { background: rgba(20,184,166,0.12); border-color: rgba(20,184,166,0.35); color: #99f6e4; }
+
+/* ---------------------------------------------------------
+   AUTH GATE
+--------------------------------------------------------- */
+.curio-auth-gate {
+    max-width: 460px;
+    margin: 3rem auto;
+    padding: 2rem;
+    border-radius: 18px;
+    background: rgba(15, 25, 45, 0.75);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-top: 2px solid rgba(20,184,166,0.45);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.30);
+}
+
+.curio-auth-gate .curio-button {
+    margin-top: 0.85rem;
+}
+
+/* ---------------------------------------------------------
+   GRIDS (dash-ag-grid)
+--------------------------------------------------------- */
+.curio-grid-wrapper {
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    overflow: hidden;
+    background: rgba(0,0,0,0.35);
+}
+
+.ag-theme-alpine-dark {
+    --ag-background-color: rgba(0,0,0,0.35);
+    --ag-header-background-color: rgba(15, 25, 45, 0.9);
+    --ag-odd-row-background-color: rgba(255,255,255,0.02);
+    --ag-row-hover-color: rgba(20,184,166,0.10);
+    --ag-border-color: rgba(255,255,255,0.06);
+    --ag-header-foreground-color: #d1ddef;
+    --ag-foreground-color: #e5edf7;
+    --ag-font-size: 13px;
+}
+
+/* ---------------------------------------------------------
+   PIPELINE DAG
+   Mirrors the inline <style> block in core/dag.py, which the Streamlit UI must
+   ship with every render. Dash builds the diagram from real components
+   (dash_app/dag_view.py), so the rules live here instead.
+   Keep the two in sync — they are the same diagram.
+--------------------------------------------------------- */
+.dag-container {
+    padding: 1.2rem;
+    margin: 0.8rem 0 1.2rem 0;
+}
+
+.dag-layer {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.dag-layer-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: rgba(209,221,239,0.5);
+    text-align: center;
+    margin-bottom: 0.35rem;
+}
+
+.dag-node {
+    position: relative;
+    background: rgba(15, 25, 45, 0.75);
+    border: 1px solid rgba(20,184,166,0.25);
+    border-radius: 10px;
+    padding: 0.55rem 1rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #f0fafa;
+    text-align: center;
+    min-width: 140px;
+    transition: all 0.18s ease;
+}
+
+.dag-node:hover {
+    border-color: rgba(94,234,212,0.6);
+    box-shadow: 0 0 12px rgba(20,184,166,0.2);
+    transform: translateY(-1px);
+}
+
+.dag-node-raw {
+    background: rgba(15, 25, 45, 0.5);
+    border-color: rgba(255,255,255,0.08);
+    color: rgba(209,221,239,0.7);
+    font-weight: 500;
+    font-size: 0.78rem;
+}
+
+.dag-node-pipeline {
+    border-top: 2px solid rgba(20,184,166,0.5);
+}
+
+.dag-connector {
+    display: flex;
+    justify-content: center;
+    margin: 0.15rem 0;
+}
+
+.dag-arrow {
+    width: 2px;
+    height: 18px;
+    background: linear-gradient(180deg, rgba(20,184,166,0.4), rgba(20,184,166,0.15));
+    border-radius: 1px;
+}
+
+.dag-deps {
+    font-size: 0.65rem;
+    color: rgba(209,221,239,0.35);
+    text-align: center;
+    margin-top: 0.15rem;
+}
+
+/* ---------------------------------------------------------
+   EXPANDER
+   Replaces st.expander via native <details>/<summary>.
+--------------------------------------------------------- */
+.curio-expander {
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    background: rgba(0,0,0,0.28);
+    padding: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.curio-expander > summary {
+    cursor: pointer;
+    padding: 0.5rem 0;
+    font-weight: 600;
+    color: #f0fafa;
+    list-style: none;
+}
+
+.curio-expander > summary::-webkit-details-marker { display: none; }
+
+.curio-expander > summary::before {
+    content: "▸ ";
+    color: rgba(20,184,166,0.8);
+}
+
+.curio-expander[open] > summary::before {
+    content: "▾ ";
+}

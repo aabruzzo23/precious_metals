@@ -14,6 +14,7 @@ Those belong inside each project's config.py.
 # ---------------------------------------------------------
 
 import os
+import secrets
 from dataclasses import dataclass, field
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
@@ -32,6 +33,14 @@ class Settings:
     app_env: str = field(default_factory=lambda: os.getenv("APP_ENV", "dev"))
     log_level: str = field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
 
+    # Signs the Dash/Flask session cookie that carries project auth state.
+    # Unset is tolerable in dev (an ephemeral key is generated, which logs
+    # everyone out on restart) but is a hard failure in staging/prod — see
+    # validate_environment_safety().
+    secret_key: str = field(
+        default_factory=lambda: os.getenv("CURIO_SECRET_KEY", "").strip()
+    )
+
     database_uri: str = field(init=False)
 
     def __post_init__(self) -> None:
@@ -45,6 +54,19 @@ class Settings:
                 database=self.db_name,
             )
         )
+
+    def get_or_create_secret_key(self) -> str:
+        """
+        Return the configured session secret, generating an ephemeral one in dev.
+
+        A generated key is deliberately NOT persisted: it changes on every
+        restart, so sessions do not survive a reload. That is an acceptable dev
+        annoyance and an unacceptable prod posture, which is why
+        validate_environment_safety() rejects a missing key outside dev.
+        """
+        if self.secret_key:
+            return self.secret_key
+        return secrets.token_urlsafe(32)
 
     # ---------------------------------------------------------
     # Environment helpers
