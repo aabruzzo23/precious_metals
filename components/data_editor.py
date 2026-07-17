@@ -93,6 +93,7 @@ def data_editor_component(
     enrichment_columns: dict[str, str] | None = None,
     column_dropdowns: dict[str, list] | None = None,
     editable_columns: list[str] | None = None,
+    merge_key: str | None = None,
 ) -> pd.DataFrame | None:
     """
     Render an interactive, governed data editor for a single dataset.
@@ -224,11 +225,15 @@ def data_editor_component(
             return None
 
         # Validate: strip system columns and enrichment columns before
-        # comparing against the schema. Neither set is part of SCHEMA_MAP.
+        # comparing against the schema (neither set is part of SCHEMA_MAP), and
+        # reject a null or duplicated merge key — num_rows="dynamic" lets a user
+        # add rows, and an unlocked key column lets them repeat one.
         try:
-            validate_edited_frame(edited_df, schema, enrichment_columns)
+            validate_edited_frame(
+                edited_df, schema, enrichment_columns, merge_key=merge_key
+            )
         except SchemaValidationError as exc:
-            st.error(f"Schema validation failed: {exc}")
+            st.error(f"Validation failed: {exc}")
             return None
 
         # Clear the original snapshot — this edit session is complete.

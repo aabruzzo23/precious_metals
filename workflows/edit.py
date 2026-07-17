@@ -171,6 +171,10 @@ def run_edit_data_workflow(
     editable = getattr(project_module, "EDITABLE_COLUMNS", {}).get(
         selected_dataset, None
     )
+    # The editor validates the key it is given; only the workflow knows which
+    # column that is. None for a table with no MERGE_KEYS entry, which disables
+    # the check rather than inventing a key to enforce.
+    merge_key = getattr(project_module, "MERGE_KEYS", {}).get(selected_dataset)
 
     try:
         edited_df = data_editor_component(
@@ -180,6 +184,7 @@ def run_edit_data_workflow(
             enrichment_columns=enrichment or None,
             column_dropdowns=dropdowns or None,
             editable_columns=editable,
+            merge_key=merge_key,
         )
     except Exception as exc:
         show_error(exc)

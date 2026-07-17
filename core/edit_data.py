@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from core.exceptions import SchemaValidationError
 from core.validators import validate_dataframe_columns
 
 
@@ -129,29 +130,88 @@ def compute_change_summary(original: pd.DataFrame, edited: pd.DataFrame) -> dict
     }
 
 
-def validate_edited_frame(
-    edited: pd.DataFrame,
-    schema: dict[str, str],
-    enrichment_columns: dict[str, str] | None = None,
-) -> None:
+def validate_merge_key(edited: pd.DataFrame, merge_key: str | None) -> None:
     """
-    Validate an edited frame against the table's schema.
+    The merge key must be present on every row and unique.
 
-    System and enrichment columns are stripped before comparing: neither is
-    part of SCHEMA_MAP, so leaving them in would fail validation for columns
-    that are supposed to be there.
+    Why this is a hard block rather than a warning
+    ----------------------------------------------
+    A duplicate key does not corrupt quietly — it breaks the pipeline. The
+    enrichment carry-forward in a project's transform indexes the existing
+    master on this column to preserve hand-entered values across a sync; a
+    repeated key makes that index non-unique and pandas raises
+    "Reindexing only valid with uniquely valued Index objects".
+
+    The damage is done at edit time and the pain arrives at the next sync, with
+    an error naming neither the column nor the row. So this refuses the save,
+    at the moment the mistake is made, pointing at the offending value.
+
+    The database cannot enforce this instead: save_asset writes via
+    to_sql(if_exists="replace"), which drops and recreates the table, so a
+    PRIMARY KEY or UNIQUE constraint would be destroyed by the next save.
+
+    No merge key declared means no check — a table nothing upserts has no key to
+    enforce, and inventing one would reject perfectly good data.
 
     Raises
     ------
     SchemaValidationError
-        If the edited frame's columns do not match the schema.
+        If any row's key is null, or any key value repeats.
     """
-    if not schema:
+    if not merge_key or merge_key not in edited.columns:
         return
 
-    cols_to_strip = SYSTEM_COLUMNS | set((enrichment_columns or {}).keys())
-    target = edited.drop(
-        columns=[c for c in cols_to_strip if c in edited.columns],
-        errors="ignore",
-    )
-    validate_dataframe_columns(target, schema)
+    col = edited[merge_key]
+
+    missing = int(col.isna().sum())
+    if missing:
+        raise SchemaValidationError(
+            f"{missing} row(s) have no {merge_key}. Every row needs one — it is "
+            f"the column the pipeline matches on."
+        )
+
+    dupes = sorted(col[col.duplicated(keep=False)].unique().tolist(), key=str)
+    if dupes:
+        shown = ", ".join(str(d) for d in dupes[:5])
+        more = f" (+{len(dupes) - 5} more)" if len(dupes) > 5 else ""
+        raise SchemaValidationError(
+            f"{merge_key} must be unique — duplicated: {shown}{more}."
+        )
+
+
+def validate_edited_frame(
+    edited: pd.DataFrame,
+    schema: dict[str, str],
+    enrichment_columns: dict[str, str] | None = None,
+    merge_key: str | None = None,
+) -> None:
+    """
+    Validate an edited frame before it is written.
+
+    Two checks, because a frame can be structurally right and still unsaveable:
+
+    1. Columns match the schema. System and enrichment columns are stripped
+       first — neither is part of SCHEMA_MAP, so leaving them in would fail
+       validation for columns that are supposed to be there.
+    2. The merge key is present and unique (see validate_merge_key).
+
+    merge_key is optional and defaults to off, so a caller that does not supply
+    it gets exactly the previous behaviour.
+
+    Raises
+    ------
+    SchemaValidationError
+        If the columns do not match the schema, or the merge key is null or
+        duplicated.
+    """
+    if schema:
+        cols_to_strip = SYSTEM_COLUMNS | set((enrichment_columns or {}).keys())
+        target = edited.drop(
+            columns=[c for c in cols_to_strip if c in edited.columns],
+            errors="ignore",
+        )
+        validate_dataframe_columns(target, schema)
+
+    # Deliberately outside the `if schema` block: a table with no schema entry
+    # can still declare a merge key, and it would still break the pipeline.
+    validate_merge_key(edited, merge_key)

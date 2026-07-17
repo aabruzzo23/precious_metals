@@ -59,17 +59,32 @@ dash.register_page(
 # Grid construction
 # ---------------------------------------------------------
 
-def _column_defs(df: pd.DataFrame, project_module, table_name: str) -> list[dict]:
+def _editable_columns(df: pd.DataFrame, project_module, table_name: str) -> set[str]:
     """
-    Translate the project's editing rules into AG Grid columnDefs.
+    Which columns this table lets a user edit.
 
-    core.edit_data.resolve_editable_columns owns the decision; this only renders
-    it. Columns with configured dropdowns get a select editor, so the value is
-    constrained by the widget instead of being validated after the fact.
+    core.edit_data.resolve_editable_columns owns the decision — this only looks
+    up the project's config for it. Pulled out of _column_defs so the page can
+    also tell the user when the answer is "none".
     """
     dropdowns = getattr(project_module, "COLUMN_DROPDOWNS", {}).get(table_name, {})
     editable_list = getattr(project_module, "EDITABLE_COLUMNS", {}).get(table_name, None)
-    editable = resolve_editable_columns(df.columns, dropdowns, editable_list)
+    return resolve_editable_columns(df.columns, dropdowns, editable_list)
+
+
+def _column_defs(
+    df: pd.DataFrame,
+    project_module,
+    table_name: str,
+    editable: set[str],
+) -> list[dict]:
+    """
+    Translate the project's editing rules into AG Grid columnDefs.
+
+    Takes the editable set rather than deriving it, so the grid and the message
+    above it cannot disagree about what is unlocked.
+    """
+    dropdowns = getattr(project_module, "COLUMN_DROPDOWNS", {}).get(table_name, {})
 
     defs = []
     for col in df.columns:
@@ -213,6 +228,10 @@ def layout(**_kwargs) -> html.Div:
                 ],
             ),
 
+            # Owned solely by add_row: it is the only callback that knows a row
+            # was just created, and it clears this itself when the row is fine.
+            html.Div(id="edit-add-warning"),
+
             html.Div(id="edit-summary"),
             html.Button(
                 "Save Changes", id="edit-save",
@@ -319,12 +338,42 @@ def session_lifecycle(_load, _discard, saved_signal, dataset, project_name):
                 {"display": "none"})
 
     records = df.to_dict("records")
-    status = theme.caption(
-        f"Editing {dataset} — {len(df):,} rows · {len(df.columns)} columns "
-        f"loaded from database"
+    editable = _editable_columns(df, project_module, dataset)
+
+    loaded = theme.caption(
+        f"{len(df):,} rows · {len(df.columns)} columns loaded from database"
     )
+
+    if editable:
+        status = html.Div(
+            [
+                theme.caption(f"Editing {dataset} — {', '.join(sorted(editable))} unlocked"),
+                loaded,
+            ]
+        )
+    else:
+        # The read-only case is the rule working, not a failure: a table with no
+        # EDITABLE_COLUMNS entry locks by default rather than opening up. But
+        # without saying so, a locked grid is indistinguishable from a broken
+        # one — you double-click a cell, nothing happens, and nothing explains
+        # why. This is the most likely state to land in, since the dataset
+        # picker defaults to the first entry in USER_EDITABLE_DATASETS, which is
+        # typically a raw ingested table with nothing unlocked.
+        status = html.Div(
+            [
+                theme.message(
+                    f"'{dataset}' has no editable columns, so the grid below is "
+                    f"read-only. Columns are unlocked per table by the project "
+                    f"config's EDITABLE_COLUMNS (and any column with a dropdown "
+                    f"in COLUMN_DROPDOWNS is always editable).",
+                    "warning",
+                ),
+                loaded,
+            ]
+        )
+
     return (
-        _column_defs(df, project_module, dataset),
+        _column_defs(df, project_module, dataset, editable),
         records,
         records,
         {"dataset": dataset},
@@ -355,21 +404,50 @@ def toggle_controls(session):
 
 @callback(
     Output("edit-grid", "rowTransaction"),
+    Output("edit-add-warning", "children"),
     Input("edit-add-row", "n_clicks"),
     State("edit-grid", "columnDefs"),
+    State("edit-session", "data"),
+    State("selected-project", "data"),
     prevent_initial_call=True,
 )
-def add_row(n_clicks, column_defs):
+def add_row(n_clicks, column_defs, session, project_name):
     """
-    Append a blank row.
+    Append a blank row, warning if it cannot be given an identity.
+
+    A new row starts empty. If the table's merge key is locked, there is no way
+    to type one in — so the row is permanently keyless, and saving it writes a
+    null-key record that the pipeline merges on and upsert_archive categorises
+    by. The row is still added (the config may legitimately change), but the
+    user is told before they spend time filling it in.
 
     rowTransaction is applied by the grid and then reset to None by the
     component itself, so there is nothing to clean up here.
     """
     if not n_clicks or not column_defs:
-        return dash.no_update
+        return dash.no_update, dash.no_update
+
     blank = {c["field"]: None for c in column_defs}
-    return {"add": [blank]}
+
+    warning = None
+    if session:
+        try:
+            project_module = auth.authorized_project(project_name)
+        except auth.ProjectAccessDenied:
+            project_module = None
+
+        if project_module is not None:
+            key = getattr(project_module, "MERGE_KEYS", {}).get(session.get("dataset"))
+            editable = {c["field"] for c in column_defs if c.get("editable")}
+            if key and key not in editable:
+                warning = theme.message(
+                    f"'{key}' is the merge key but is locked, so this row cannot "
+                    f"be identified and will fail on save. Add it to "
+                    f"EDITABLE_COLUMNS to enter one.",
+                    "warning",
+                )
+
+    return {"add": [blank]}, warning
 
 
 @callback(
@@ -472,11 +550,14 @@ def save_changes(n_clicks, row_data, session, project_name, saved_signal):
 
     schema = project_module.SCHEMA_MAP.get(dataset, {})
     enrichment = getattr(project_module, "ENRICHMENT_COLUMNS", {}).get(dataset, {})
+    merge_key = getattr(project_module, "MERGE_KEYS", {}).get(dataset)
 
     try:
-        validate_edited_frame(edited, schema, enrichment or None)
+        validate_edited_frame(edited, schema, enrichment or None, merge_key=merge_key)
     except SchemaValidationError as exc:
-        return theme.message(f"Schema validation failed: {exc}", "error"), dash.no_update
+        # Not just "schema": this gate also rejects a null or duplicated merge
+        # key, which is a row-value problem rather than a column one.
+        return theme.message(f"Validation failed: {exc}", "error"), dash.no_update
 
     try:
         registry.save_asset(
