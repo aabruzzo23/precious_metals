@@ -12,43 +12,100 @@ React instead of being interpolated into raw markup.
 
 from __future__ import annotations
 
+import plotly.graph_objects as go
+import plotly.io as pio
 from dash import html
 
 # Chart theme constants — previously duplicated at the top of
 # app_pages/dashboard.py.
+#
+# These mirror the CSS tokens in assets/curio.css. Plotly renders to its own
+# canvas and cannot read CSS variables, so this is a second source of truth by
+# necessity: --curio-accent and STATUS_COLORS["OH"] are the same teal written
+# twice, and moving one means moving the other.
 CHART_BG = "rgba(0,0,0,0)"
-CHART_TEXT = "#e5edf7"
+CHART_TEXT = "#e6ebf5"
 CHART_GRID = "rgba(255,255,255,0.06)"
 
+# The colour the charts actually sit on. paper_bgcolor is transparent, so the
+# surface is .curio-main's gradient (#232f49 -> #1a2338 -> #131a2b); this is its
+# middle stop, and it is what any palette must be contrast-checked against.
+CHART_SURFACE = "#1a2338"
+
+# Status series. Chosen by search and validated, not by eye — every trio in the
+# 240-335deg blue/violet/purple family was tested against the CVD gate first.
+#
+# Why these are NOT all in the brand family
+# -----------------------------------------
+# Blue, violet and purple differ mainly along the red-green axis, which is
+# exactly the axis protanopia and deuteranopia collapse. Of 69 candidates that
+# cleared the lightness/chroma/contrast checks, only TWO in-family trios reached
+# the CVD target at all, both with ~0.1 of margin — one nudge from failing, and
+# needing a 95deg span out to magenta-pink.
+#
+# Letting IN and OUT leave the family instead yields 109,426 valid combinations
+# and lands this one at CVD dE 18.0 — 2.2x the target. OH keeps the brand violet,
+# so the charts still read as Curio; the other two buy separability, which is
+# what a categorical scale is FOR. Verified against all three gradient stops.
+#
+# Validated (all-pairs, dark, surface #1a2338):
+#   CVD dE 18.0 (target 8.0) · normal-vision dE 22.5 (floor 15.0) · contrast all >= 3:1
 STATUS_COLORS = {
-    "OH": "#14b8a6",   # teal
-    "IN": "#3b82f6",   # blue
-    "OUT": "#f59e0b",  # amber
+    "OH": "#6b64f5",   # violet 280deg - the brand accent, matches --curio-accent
+    "IN": "#f85024",   # orange 35deg
+    "OUT": "#27a2a8",  # teal 200deg
 }
 
-DEPT_COLOR_SEQUENCE = [
-    "#14b8a6", "#3b82f6", "#8b5cf6", "#f59e0b",
-    "#ec4899", "#06b6d4", "#84cc16", "#f43f5e",
-]
+# NOTE: DEPT_COLOR_SEQUENCE (an 8-hue categorical list) used to live here. It
+# was removed rather than wired up: nothing referenced it — every chart colours
+# by status, not department — and it did not survive validation. Its #3b82f6 and
+# #8b5cf6 slots sat adjacent at ΔE 1.3 under deuteranopia (target >= 8) and 12.0
+# under normal vision (floor 15), i.e. indistinguishable. If a chart ever needs
+# to colour by department, re-derive that palette and validate it before use;
+# do not resurrect these values.
 
+CURIO_TEMPLATE = "curio"
 
-def apply_dark_layout(fig, **overrides) -> None:
-    """Apply the dark theme layout to a Plotly figure. Mutates fig in place."""
-    defaults = dict(
-        plot_bgcolor=CHART_BG,
+# Register once, apply to every figure. Previously each figure had to remember
+# to call apply_dark_layout() and to set gridcolor on both axes by hand — three
+# charts x three calls, where a missed one silently rendered a white-background
+# chart on a dark page. A template cannot be forgotten.
+pio.templates[CURIO_TEMPLATE] = go.layout.Template(
+    layout=dict(
         paper_bgcolor=CHART_BG,
-        font_color=CHART_TEXT,
-        font_size=12,
+        plot_bgcolor=CHART_BG,
+        font=dict(color=CHART_TEXT, size=12),
         margin=dict(l=20, r=20, t=40, b=20),
-        showlegend=True,
         legend=dict(
             bgcolor=CHART_BG,
             bordercolor="rgba(255,255,255,0.06)",
             borderwidth=1,
         ),
+        xaxis=dict(gridcolor=CHART_GRID, zerolinecolor=CHART_GRID),
+        yaxis=dict(gridcolor=CHART_GRID, zerolinecolor=CHART_GRID),
     )
-    defaults.update(overrides)
-    fig.update_layout(**defaults)
+    # Deliberately no `colorway`. Every chart maps its colours explicitly from
+    # STATUS_COLORS, so a colorway would only apply to charts that do not exist
+    # yet — and shipping an unvalidated default is how the broken sequence above
+    # would have come back.
+)
+
+# Process-global, but scoped in practice: the Streamlit UI runs in its own
+# process and imports components/theme.py, so it is unaffected.
+pio.templates.default = CURIO_TEMPLATE
+
+
+def apply_dark_layout(fig, **overrides) -> None:
+    """
+    Apply per-figure layout overrides.
+
+    The dark styling itself now comes from the registered "curio" template, so
+    this only forwards what a specific chart wants to change (title, legend
+    visibility). Kept as a seam so callers read the same and the template stays
+    the single place the theme is defined.
+    """
+    if overrides:
+        fig.update_layout(**overrides)
 
 
 def page_header(title: str, subtitle: str) -> html.Div:

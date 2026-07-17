@@ -104,7 +104,7 @@ def _auth_gate(project_module) -> html.Div:
     return html.Div(
         className="curio-auth-gate",
         children=[
-            html.H3(f"Project Authentication: {project_module.DISPLAY_NAME}"),
+            html.H3(f"{project_module.DISPLAY_NAME}"),
             html.P("This project requires a password before its workflows can be used."),
             html.Label(
                 "Enter project password",

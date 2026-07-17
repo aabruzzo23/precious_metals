@@ -84,7 +84,7 @@ def landing_view() -> html.Div:
                         className="curio-hero-title",
                     ),
                     html.P(
-                        "Config-driven ingestion, transformation, and export. "
+                        ""
                         "Pick a project to begin.",
                         className="curio-hero-sub",
                     ),

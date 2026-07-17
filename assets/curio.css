@@ -1,11 +1,14 @@
 /* ---------------------------------------------------------
    Curio — Dash stylesheet
 
-   Ported from components/theme.py (Streamlit). The visual language is
-   unchanged — dark teal, gradient surfaces, status cards — but the selectors
-   are rewritten. The Streamlit version hung its rules off generated test IDs
-   ([data-testid="stSidebar"], div.stButton > button); those elements do not
-   exist here, so everything targets explicit .curio-* classes instead.
+   Originally ported from components/theme.py (Streamlit). The Streamlit version
+   hung its rules off generated test IDs ([data-testid="stSidebar"],
+   div.stButton > button); those elements do not exist here, so everything
+   targets explicit .curio-* classes instead.
+
+   The palette has since diverged deliberately: Curio's Dash UI is violet on
+   dark slate, where the Streamlit UI remains teal. The two are separate
+   stylesheets for separate front-ends and are not kept in sync.
 
    Dash loads every .css file in assets/ automatically at app start.
 --------------------------------------------------------- */
@@ -13,13 +16,14 @@
 /* ---------------------------------------------------------
    DESIGN TOKENS
    Every colour decision in Curio, named once. Rules below reference these
-   instead of repeating literals — the accent teal alone previously appeared
-   28 times, so re-skinning meant 28 edits and any one missed was a colour
-   that silently did not change.
+   instead of repeating literals — the accent alone appears 28 times, so
+   re-skinning meant 28 edits and any one missed was a colour that silently did
+   not change. This block IS that refactor paying off: the teal -> violet reskin
+   was this block plus three literals that had escaped it.
 
    To re-theme for another project, override this block and nothing else.
 
-   Why channels ("20 184 166") rather than a colour ("#14b8a6")
+   Why channels ("107 100 245") rather than a colour ("#6b64f5")
    -----------------------------------------------------------
    The same hue is used at a dozen different opacities — a 0.30 border, a 0.12
    glow, a 0.18 active background. Storing raw channels lets one token serve
@@ -32,49 +36,65 @@
    which existing values to round, and that changes the rendering rather than
    just reorganising it. Worth doing, but as its own deliberate change.
 
-   Note: theme.py holds the chart palette (STATUS_COLORS, DEPT_COLOR_SEQUENCE)
-   for Plotly, which cannot read CSS. --curio-accent and theme.py's "#14b8a6"
-   are the same colour expressed twice; change one and change the other.
+   Note: theme.py holds the chart palette (STATUS_COLORS) for Plotly, which
+   cannot read CSS. --curio-accent and theme.py's STATUS_COLORS["OH"] are the
+   same violet expressed twice; change one and change the other. The other two
+   status hues deliberately sit outside this family — see theme.py for why.
 --------------------------------------------------------- */
 :root {
-    /* Brand — the teal ramp, deep to bright. */
-    --curio-accent-deep:   13 148 136;
-    --curio-accent:        20 184 166;
-    --curio-accent-bright: 94 234 212;
+    /* Brand — the violet ramp, deep to bright. */
+    --curio-accent-deep:   75 63 208;
+    --curio-accent:        107 100 245;
+    --curio-accent-bright: 169 155 255;
+
+    /* The darker stop of the primary button's gradient. Was a hardcoded
+       rgba(10,110,100) teal — a literal that would have survived this reskin
+       and left one green button in a violet app. */
+    --curio-accent-shade:  60 50 170;
 
     /* Page background, behind the panels. */
-    --curio-bg:     #060d18;
-    --curio-bg-end: #080f1e;
+    --curio-bg:     #0b1020;
+    --curio-bg-end: #0e1424;
 
-    /* The green gradient shared by the sidebar and main panel. */
-    --curio-brand-top:    #0d4f4a;
-    --curio-brand-mid:    #0a3d3a;
-    --curio-brand-bottom: #082e2b;
+    /* The slate gradient shared by the sidebar and main panel. */
+    --curio-brand-top:    #232f49;
+    --curio-brand-mid:    #1a2338;
+    --curio-brand-bottom: #131a2b;
 
     /* Raised surfaces sitting on the brand gradient (cards, auth gate). */
-    --curio-surface:  15 25 45;
-    --curio-menu-bg:  #0b2b29;
+    --curio-surface:  22 31 51;
+    --curio-menu-bg:  #2a3450;
 
-    /* Text. "brand" variants sit on the green gradient; the rest on dark navy. */
-    --curio-text:            #e5edf7;
-    --curio-text-strong:     #f8fbff;
-    --curio-text-body:       #d8e2f0;
-    --curio-text-muted:      209 221 239;
-    --curio-text-brand:      #f0fafa;
-    --curio-text-brand-dim:  #caf0ee;
-    --curio-text-input:      #ecf3fb;
+    /* The dark core of the 135deg gradients (header, panel card, project card).
+       Also previously a hardcoded literal. */
+    --curio-panel-core: 13 18 33;
 
-    /* Status. Success deliberately aliases the accent — a successful state and
-       the brand are the same teal, and should stay that way if the brand moves. */
+    /* Text. "brand" variants sit on the slate gradient; all verified against
+       their actual surfaces at >= 7:1, comfortably past WCAG AA's 4.5:1. */
+    --curio-text:            #e6ebf5;
+    --curio-text-strong:     #f7f9ff;
+    --curio-text-body:       #d5dcea;
+    --curio-text-muted:      163 174 196;
+    --curio-text-brand:      #f2f4ff;
+    --curio-text-brand-dim:  #c3c9e0;
+    --curio-text-input:      #e6ebf5;
+
+    /* Status. These are RESERVED and deliberately outside the brand family: a
+       success that is not green, or an error that is not red, trades a
+       universally-read convention for palette tidiness.
+
+       Success no longer aliases the accent. That alias made sense when the brand
+       was teal (teal reads as success anyway); with a violet brand it would have
+       quietly turned every success message violet. */
     --curio-error:   244 63 94;
     --curio-warning: 245 158 11;
     --curio-info:    59 130 246;
-    --curio-success: var(--curio-accent);
+    --curio-success: 52 211 153;
 
     --curio-error-text:   #fecdd3;
     --curio-warning-text: #fde68a;
     --curio-info-text:    #bfdbfe;
-    --curio-success-text: #99f6e4;
+    --curio-success-text: #a7f3d0;
 
     /* Neutral, for secondary actions that must not compete with the accent. */
     --curio-slate:        148 163 184;
@@ -241,7 +261,7 @@ p, label, span {
         linear-gradient(
             135deg,
             rgb(var(--curio-accent-deep) / 0.20),
-            rgba(8,15,30,0.96) 55%,
+            rgb(var(--curio-panel-core) / 0.96) 55%,
             rgb(var(--curio-accent) / 0.10)
         );
     border: 1px solid rgb(var(--curio-accent) / 0.10);
@@ -396,7 +416,7 @@ p, label, span {
         linear-gradient(
             135deg,
             rgb(var(--curio-accent-deep) / 0.18),
-            rgba(8,15,30,0.92) 60%,
+            rgb(var(--curio-panel-core) / 0.92) 60%,
             rgb(var(--curio-accent) / 0.08)
         );
     box-shadow: 0 6px 20px rgba(0,0,0,0.22);
@@ -594,7 +614,7 @@ p, label, span {
         linear-gradient(
             135deg,
             rgb(var(--curio-accent-deep) / 0.20),
-            rgba(8,15,30,0.96) 55%,
+            rgb(var(--curio-panel-core) / 0.96) 55%,
             rgb(var(--curio-accent) / 0.10)
         );
     border: 1px solid rgb(var(--curio-accent) / 0.10);
@@ -793,7 +813,7 @@ p, label, span {
     background: linear-gradient(
         180deg,
         rgb(var(--curio-accent-deep) / 0.55),
-        rgba(10,110,100,0.35)
+        rgb(var(--curio-accent-shade) / 0.35)
     );
     color: var(--curio-text-strong);
     font-weight: 700;

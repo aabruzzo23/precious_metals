@@ -76,7 +76,7 @@ def ensure_project_password_authentication(
     if auth.get(selected_project_name, False):
         return True
 
-    st.subheader(f"Project Authentication: {project_module.DISPLAY_NAME}")
+    st.subheader(f"{project_module.DISPLAY_NAME}")
     st.write("This project requires a password before its workflows can be used.")
 
     entered = st.text_input(

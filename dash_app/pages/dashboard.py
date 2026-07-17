@@ -122,8 +122,9 @@ def _department_bar_chart(dept_summary: pd.DataFrame):
         barmode="stack",
     )
 
-    fig.update_yaxes(title="", gridcolor=theme.CHART_GRID)
-    fig.update_xaxes(title="Headcount", gridcolor=theme.CHART_GRID)
+    # gridcolor now comes from the "curio" Plotly template (dash_app/theme.py).
+    fig.update_yaxes(title="")
+    fig.update_xaxes(title="Headcount")
     theme.apply_dark_layout(fig, legend_title_text="")
     return fig
 
@@ -181,8 +182,8 @@ def _readiness_bar_chart(scorecard: pd.DataFrame):
         annotation_font_color="#f59e0b",
     )
 
-    fig.update_yaxes(title="Readiness %", range=[0, 110], gridcolor=theme.CHART_GRID)
-    fig.update_xaxes(title="", gridcolor=theme.CHART_GRID)
+    fig.update_yaxes(title="Readiness %", range=[0, 110])
+    fig.update_xaxes(title="")
     theme.apply_dark_layout(fig, title="Readiness by Department", showlegend=False)
     return fig
 
