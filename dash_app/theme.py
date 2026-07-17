@@ -75,14 +75,36 @@ pio.templates[CURIO_TEMPLATE] = go.layout.Template(
         paper_bgcolor=CHART_BG,
         plot_bgcolor=CHART_BG,
         font=dict(color=CHART_TEXT, size=12),
+        # A FLOOR, not a fixed size — automargin below grows these as the axis
+        # needs. Pinning l=20 with no automargin is what clipped the horizontal
+        # bar chart's department names and collided the "Readiness %" title with
+        # its own tick values: both wanted more than 20px and Plotly had no
+        # licence to take it.
         margin=dict(l=20, r=20, t=40, b=20),
         legend=dict(
             bgcolor=CHART_BG,
             bordercolor="rgba(255,255,255,0.06)",
             borderwidth=1,
         ),
-        xaxis=dict(gridcolor=CHART_GRID, zerolinecolor=CHART_GRID),
-        yaxis=dict(gridcolor=CHART_GRID, zerolinecolor=CHART_GRID),
+        # automargin measures the rendered ticks and title and expands the
+        # margin to fit. It adapts to content — a long department name, a longer
+        # axis title — where any hardcoded margin is a guess that goes stale the
+        # first time the data changes.
+        #
+        # title_standoff keeps the axis title off its own tick labels: automargin
+        # reserves room for both, but without a standoff they can still abut.
+        xaxis=dict(
+            gridcolor=CHART_GRID,
+            zerolinecolor=CHART_GRID,
+            automargin=True,
+            title_standoff=12,
+        ),
+        yaxis=dict(
+            gridcolor=CHART_GRID,
+            zerolinecolor=CHART_GRID,
+            automargin=True,
+            title_standoff=12,
+        ),
     )
     # Deliberately no `colorway`. Every chart maps its colours explicitly from
     # STATUS_COLORS, so a colorway would only apply to charts that do not exist
