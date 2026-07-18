@@ -32,6 +32,16 @@ CHART_GRID = "rgba(255,255,255,0.06)"
 # middle stop, and it is what any palette must be contrast-checked against.
 CHART_SURFACE = "#1a2338"
 
+# Semantic chart colours, mirroring the CSS status/brand tokens (Plotly cannot
+# read CSS). These are RESERVED meanings, not categorical series:
+#   POSITIVE/NEGATIVE = gain/loss (green/red), always shipped beside a value label
+#   ACCENT            = the brand violet, for a single-series magnitude bar
+# Because they are status/single-hue and never a categorical set, they do not go
+# through the CVD palette validator (that gate is for categorical series only).
+CHART_POSITIVE = "#34d399"   # --curio-success
+CHART_NEGATIVE = "#f43f5e"   # --curio-error
+CHART_ACCENT = "#6b64f5"     # --curio-accent
+
 # Status series. Chosen by search and validated, not by eye — every trio in the
 # 240-335deg blue/violet/purple family was tested against the CVD gate first.
 #

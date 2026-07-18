@@ -160,7 +160,8 @@ COLUMN_DROPDOWNS: dict[str, dict[str, list]] = {
 # Only these columns are unlocked — everything else is visible but read-only.
 # Enrichment columns with dropdowns are always editable regardless of this list.
 EDITABLE_COLUMNS: dict[str, list[str]] = {
-    "master_roster": ["ENTITY_NAME", "DEPARTMENT", "ROLE"],
+    "master_roster": ["ENTITY_ID", "ENTITY_NAME", "DEPARTMENT", "ROLE", "HIRE_DATE", 
+                      "STATUS", "EXPECTED_ARRIVAL"],
 }
 
 # ---------------------------------------------------------

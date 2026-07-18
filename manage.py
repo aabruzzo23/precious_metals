@@ -29,6 +29,8 @@ Important design rule:
         - direct UI code
 """
 
+import os
+
 import typer
 
 from project_discovery import ALL_PROJECTS
@@ -68,6 +70,98 @@ def list_projects():
         typer.echo(f"    DISPLAY_NAME: {display_name}")
         typer.echo(f"    SCHEMA_NAME : {schema_name}")
         typer.echo("")
+
+
+@app.command()
+def fetch(
+    project_name: str,
+    table: str = typer.Option(None, help="Fetch only this one target table."),
+):
+    """
+    Fetch a project's API-sourced tables (e.g. spot prices).
+
+    Reads the project's API_SOURCES, pulls each source, validates the result
+    against SCHEMA_MAP — the same check an uploaded file passes — and writes it
+    with the source's load_mode ("append" for price history).
+
+    The API key is read from the env var each source names (auth_env_var), never
+    stored in config. This command is what a scheduler runs; the UI fetch button
+    is a manual override of the same path.
+
+    More detail:
+    fetch loops over your API_SOURCES, and precious_metals has one source (spot_prices_raw).
+    That source makes a single requests.get to MetalpriceAPI's /latest, which returns all metals 
+    in one response (base=USD gives you the whole rates dict).
+    The symbol_map (XAU→Gold, XAG→Silver) then just reads gold and silver out of that one response
+     — no extra calls per metal.
+
+        python manage.py fetch precious_metals
+    """
+    from data_access.api import fetch_spot_source, ApiFetchError
+    from core.validators import normalize_columns_to_schema, validate_dataframe_columns
+
+    project_module = ALL_PROJECTS.get(project_name)
+    if project_module is None:
+        typer.secho(f"Unknown project '{project_name}'.", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+
+    sources = getattr(project_module, "API_SOURCES", {})
+    if not sources:
+        typer.secho(
+            f"'{project_name}' has no API_SOURCES configured — nothing to fetch.",
+            fg=typer.colors.YELLOW,
+        )
+        raise typer.Exit(code=0)
+
+    registry = DataRegistry(all_projects=ALL_PROJECTS)
+    schema_name = project_module.SCHEMA_NAME
+    schema_map = getattr(project_module, "SCHEMA_MAP", {})
+
+    any_run = False
+    for target_table, source_config in sources.items():
+        if table and target_table != table:
+            continue
+        any_run = True
+
+        typer.echo(f"Fetching {target_table} from {source_config.get('url', '?')} ...")
+        api_key = os.getenv(source_config.get("auth_env_var", ""), "").strip()
+
+        try:
+            df = fetch_spot_source(source_config, api_key)
+        except ApiFetchError as exc:
+            typer.secho(f"  Fetch failed: {exc}", fg=typer.colors.RED)
+            raise typer.Exit(code=1)
+
+        # Same gate an uploaded file passes: normalize casing, then validate the
+        # columns against the declared schema before anything is written.
+        expected = schema_map.get(target_table, {})
+        if expected:
+            df = normalize_columns_to_schema(df, expected)
+            try:
+                validate_dataframe_columns(df, expected)
+            except Exception as exc:
+                typer.secho(f"  Validation failed: {exc}", fg=typer.colors.RED)
+                raise typer.Exit(code=1)
+
+        load_mode = source_config.get("load_mode", "append")
+        registry.save_asset(
+            schema_name=schema_name,
+            table_name=target_table,
+            df=df,
+            load_mode=load_mode,
+        )
+        typer.secho(
+            f"  Wrote {len(df)} row(s) to {schema_name}.{target_table} "
+            f"(load_mode='{load_mode}').",
+            fg=typer.colors.GREEN,
+        )
+
+    if table and not any_run:
+        typer.secho(
+            f"No API source named '{table}' for '{project_name}'.",
+            fg=typer.colors.YELLOW,
+        )
+        raise typer.Exit(code=1)
 
 
 @app.command()

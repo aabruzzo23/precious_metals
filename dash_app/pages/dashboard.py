@@ -382,6 +382,13 @@ def load_dashboard_data(project_name, _auth_signal):
     except auth.ProjectAccessDenied:
         return None, None, None
 
+    # A project with its own DASHBOARD does not use these roster stores — its
+    # dashboard loads whatever tables it needs. Short-circuit so this callback
+    # never queries master_roster for a project that has no such table (which
+    # would also make get_last_updated_timestamp below throw).
+    if getattr(project_module, "DASHBOARD", None) is not None:
+        return None, None, None
+
     registry = get_data_registry()
     schema = project_module.SCHEMA_NAME
 
@@ -471,6 +478,15 @@ def render_dashboard_body(roster_records, delta_records, depts, statuses, projec
         project_module = auth.authorized_project(project_name)
     except auth.ProjectAccessDenied:
         return None
+
+    # Per-project dashboard override. A project may supply DASHBOARD in its
+    # config — a callable (project_module, registry) -> Dash component — and it
+    # renders in place of the built-in roster dashboard below. Absent it, every
+    # roster-shaped project (Alpha and any future one) gets the default, so this
+    # hook adds a capability without changing the existing path.
+    build_dashboard = getattr(project_module, "DASHBOARD", None)
+    if build_dashboard is not None:
+        return build_dashboard(project_module, get_data_registry())
 
     master = pd.DataFrame(roster_records or [])
     deltas = pd.DataFrame(delta_records or [])

@@ -66,6 +66,17 @@ class DataRegistry:
                         }
                     )
 
+                    # save_asset() always stamps an updated_at column on write, so
+                    # the created table must have it — otherwise an append into a
+                    # sync-created table (e.g. an API fetch, load_mode="append")
+                    # fails with 'column "updated_at" does not exist'. replace
+                    # mode never hit this because it drops and recreates the table
+                    # from the DataFrame, which already carries the stamp.
+                    # tz-aware so it maps to TIMESTAMPTZ, matching the tz-aware
+                    # value save_asset writes. Kept out of SCHEMA_MAP because it is
+                    # a system column, not part of the user-validated schema.
+                    empty_df["updated_at"] = pd.Series(dtype="datetime64[ns, UTC]")
+
                     empty_df.to_sql(
                         name=table_name,
                         con=self.engine,
